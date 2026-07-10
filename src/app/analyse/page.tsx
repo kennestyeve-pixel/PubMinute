@@ -128,7 +128,7 @@ export default function Analyse() {
   ];
 
   const surCreation = () => {
-    if (!prixSaisi) {
+    if (!prixSaisi || Number(prixChiffres) <= 0) {
       setErreur("prix");
       return;
     }
@@ -218,7 +218,10 @@ export default function Analyse() {
                 autoFocus
                 value={prixChiffres ? formatPrix(Number(prixChiffres)) : ""}
                 onChange={(e) => {
-                  setPrixChiffres(e.target.value.replace(/\D/g, "").slice(0, 9));
+                  // Zéros de tête refusés : un prix de « 0 FCFA » n'existe pas (audit 10/07)
+                  setPrixChiffres(
+                    e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 9),
+                  );
                   if (erreur === "prix") setErreur(null);
                 }}
                 style={{

@@ -1,0 +1,387 @@
+"use client";
+
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { moteurDetourage } from "@/modules/background";
+import { moteurAnalyse, type ResultatAnalyse } from "@/modules/detection";
+import { enregistrerBrouillon } from "@/modules/storage/brouillon";
+import {
+  analyserInfosCommercantJson,
+  enregistrerInfosCommercant,
+  lireInfosCommercantJson,
+} from "@/modules/storage/memoire";
+import {
+  analyserPhotoJson,
+  lirePhotoJsonPourAnalyse,
+} from "@/modules/upload/session";
+import { formatPrix, formatTelephone } from "@/modules/poster/format";
+import { useTextes } from "@/modules/i18n";
+import { STYLE_CTA, UI } from "@/config/ui";
+import { EtapesAnalyse, type Etape } from "./EtapesAnalyse";
+
+/**
+ * A2 — Analyse + Prix (ARCHITECTURE.md §4) : l'IA et le commerçant travaillent
+ * EN MÊME TEMPS. Moitié haute : la photo et les étapes racontées. Moitié
+ * basse : la saisie, active immédiatement. Zéro attente perçue.
+ *
+ * Moteurs branchés via modules/background et modules/detection — simulés
+ * aujourd'hui (décision CEO), remplaçables sans toucher à cet écran.
+ */
+
+// sessionStorage/localStorage n'existent pas au pré-rendu serveur :
+// useSyncExternalStore fournit le snapshot client et le snapshot serveur (null).
+const sansAbonnement = () => () => {};
+
+/** Délai purement narratif entre « je regarde » et « j'écris » (même appel API). */
+const DELAI_REDACTION_MS = 700;
+const SEUIL_LENTEUR_MS = 15000;
+
+export default function Analyse() {
+  const router = useRouter();
+  const textes = useTextes();
+
+  const photoJson = useSyncExternalStore(
+    sansAbonnement,
+    lirePhotoJsonPourAnalyse,
+    () => null,
+  );
+  const photo = useMemo(() => analyserPhotoJson(photoJson), [photoJson]);
+
+  const infosJson = useSyncExternalStore(
+    sansAbonnement,
+    lireInfosCommercantJson,
+    () => null,
+  );
+  const infosMemorisees = useMemo(
+    () => analyserInfosCommercantJson(infosJson),
+    [infosJson],
+  );
+
+  // ---- État du travail des moteurs ----
+  const lance = useRef(false);
+  const [photoDetouree, setPhotoDetouree] = useState<string | null>(null);
+  const [resultat, setResultat] = useState<ResultatAnalyse | null>(null);
+  const [redactionFinie, setRedactionFinie] = useState(false);
+  const [lent, setLent] = useState(false);
+
+  // ---- État de la saisie ----
+  const [prixChiffres, setPrixChiffres] = useState("");
+  const [nomProduit, setNomProduit] = useState("");
+  const [telephone, setTelephone] = useState("");
+  const [boutique, setBoutique] = useState("");
+  const [modifierInfos, setModifierInfos] = useState(false);
+  const [erreur, setErreur] = useState<"prix" | "telephone" | null>(null);
+
+  const premiereFois = infosMemorisees === null;
+  const infosVisibles = premiereFois || modifierInfos;
+
+  useEffect(() => {
+    if (!photo || lance.current) return;
+    lance.current = true;
+
+    // background/ et detection/ en parallèle (ARCHITECTURE.md §8)
+    moteurDetourage.detourer(photo.dataUrl).then(setPhotoDetouree);
+    moteurAnalyse.analyser(photo.dataUrl).then((res) => {
+      setResultat(res);
+      setNomProduit(res.nomProduit);
+      setTimeout(() => setRedactionFinie(true), DELAI_REDACTION_MS);
+    });
+
+    const minuterie = setTimeout(() => setLent(true), SEUIL_LENTEUR_MS);
+    return () => clearTimeout(minuterie);
+  }, [photo]);
+
+  // Dès la 2ᵉ affiche : les infos mémorisées servent telles quelles ;
+  // « Modifier mes infos » les recopie dans les champs pour édition.
+  const surModifierInfos = () => {
+    if (infosMemorisees) {
+      setTelephone(infosMemorisees.telephone);
+      setBoutique(infosMemorisees.boutique);
+    }
+    setModifierInfos(true);
+  };
+
+  const analyseFinie = resultat !== null && redactionFinie;
+  const toutPret = analyseFinie && photoDetouree !== null;
+  const prixSaisi = prixChiffres.length > 0;
+
+  const etapes: Etape[] = [
+    {
+      texte: textes.analyse.etapeDecoupe,
+      etat: photoDetouree ? "fini" : "encours",
+    },
+    {
+      texte: textes.analyse.etapeRegard,
+      etat: resultat ? "fini" : "encours",
+    },
+    {
+      texte: textes.analyse.etapeRedaction,
+      etat: redactionFinie ? "fini" : resultat ? "encours" : "attente",
+    },
+  ];
+
+  const surCreation = () => {
+    if (!prixSaisi) {
+      setErreur("prix");
+      return;
+    }
+    const telBrut = infosVisibles ? telephone : (infosMemorisees?.telephone ?? "");
+    const chiffresTel = telBrut.replace(/\D/g, "").replace(/^237/, "");
+    if (chiffresTel.length !== 9) {
+      setErreur("telephone");
+      if (!infosVisibles) surModifierInfos();
+      return;
+    }
+    if (!resultat || !photoDetouree) return; // CTA grisé : ne devrait pas arriver
+
+    const boutiqueFinale = infosVisibles
+      ? boutique
+      : (infosMemorisees?.boutique ?? "");
+    enregistrerInfosCommercant({ telephone: chiffresTel, boutique: boutiqueFinale });
+    enregistrerBrouillon({
+      photoDetoureeUrl: photoDetouree,
+      nomProduit: nomProduit.trim() || resultat.nomProduit,
+      detailQuiVend: resultat.detailQuiVend,
+      accroche: resultat.accroche,
+      categorie: resultat.categorie,
+      prix: Number(prixChiffres),
+      telephone: chiffresTel,
+      boutique: boutiqueFinale,
+    });
+    router.push("/affiche");
+  };
+
+  if (!photo) {
+    return (
+      <main style={STYLE_PAGE}>
+        <p style={{ fontSize: 18, fontWeight: 600, textAlign: "center" }}>
+          {textes.analyse.aucunePhoto}
+        </p>
+        <Link href="/" style={{ color: UI.bleu, fontWeight: 700, fontSize: 18 }}>
+          {textes.analyse.retourStudio}
+        </Link>
+      </main>
+    );
+  }
+
+  return (
+    <main style={STYLE_PAGE}>
+      <div
+        style={{
+          width: "100%",
+          maxWidth: 480,
+          flex: 1,
+          display: "flex",
+          flexDirection: "column",
+          padding: "20px 20px 24px",
+          gap: 18,
+        }}
+      >
+        {/* Moitié haute — le moment magique : la photo et le travail visible */}
+        <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- data-URL locale */}
+          <img
+            src={photoDetouree ?? photo.dataUrl}
+            alt={textes.analyse.altVotreProduit}
+            style={{
+              width: 110,
+              height: 138,
+              objectFit: "cover",
+              borderRadius: 12,
+              flexShrink: 0,
+            }}
+          />
+          <EtapesAnalyse etapes={etapes} />
+        </div>
+
+        {lent && !toutPret && (
+          <p style={{ fontSize: 18, color: UI.texteSecondaire }}>
+            {textes.analyse.lenteur}
+          </p>
+        )}
+
+        {/* Moitié basse — la saisie, active immédiatement */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <label style={STYLE_LABEL}>
+            {textes.analyse.labelPrix}
+            <div style={{ position: "relative" }}>
+              <input
+                type="text"
+                inputMode="numeric"
+                autoFocus
+                value={prixChiffres ? formatPrix(Number(prixChiffres)) : ""}
+                onChange={(e) => {
+                  setPrixChiffres(e.target.value.replace(/\D/g, "").slice(0, 9));
+                  if (erreur === "prix") setErreur(null);
+                }}
+                style={{
+                  ...STYLE_CHAMP,
+                  paddingRight: 70,
+                  borderColor: erreur === "prix" ? UI.orange : "#D0D0D0",
+                }}
+              />
+              <span style={STYLE_SUFFIXE}>FCFA</span>
+            </div>
+            {erreur === "prix" && (
+              <span style={{ color: UI.orange, fontSize: 18, fontWeight: 700 }}>
+                {textes.analyse.erreurPrix}
+              </span>
+            )}
+          </label>
+
+          {infosVisibles ? (
+            <>
+              <label style={STYLE_LABEL}>
+                {textes.analyse.labelNumero}
+                <div style={{ position: "relative" }}>
+                  <span style={STYLE_PREFIXE}>+237</span>
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    value={telephone}
+                    onChange={(e) => {
+                      setTelephone(e.target.value.replace(/\D/g, "").slice(0, 9));
+                      if (erreur === "telephone") setErreur(null);
+                    }}
+                    style={{
+                      ...STYLE_CHAMP,
+                      paddingLeft: 74,
+                      borderColor:
+                        erreur === "telephone" ? UI.orange : "#D0D0D0",
+                    }}
+                  />
+                </div>
+                {erreur === "telephone" && (
+                  <span
+                    style={{ color: UI.orange, fontSize: 18, fontWeight: 700 }}
+                  >
+                    {textes.analyse.erreurNumero}
+                  </span>
+                )}
+              </label>
+
+              <label style={STYLE_LABEL}>
+                {textes.analyse.labelBoutique}
+                <input
+                  type="text"
+                  value={boutique}
+                  onChange={(e) => setBoutique(e.target.value.slice(0, 60))}
+                  placeholder={textes.analyse.placeholderBoutique}
+                  style={STYLE_CHAMP}
+                />
+              </label>
+            </>
+          ) : (
+            <button
+              onClick={surModifierInfos}
+              style={{
+                background: "none",
+                border: "none",
+                color: UI.bleu,
+                fontSize: 18,
+                fontWeight: 600,
+                cursor: "pointer",
+                textAlign: "left",
+                padding: 0,
+                fontFamily: "var(--font-manrope)",
+              }}
+            >
+              {textes.analyse.modifierInfos} ({infosMemorisees ? formatTelephone(infosMemorisees.telephone) : ""})
+            </button>
+          )}
+
+          {resultat && (
+            <label style={STYLE_LABEL}>
+              {textes.analyse.labelNomProduit} <span style={{ color: UI.vert }}>✓</span>
+              <input
+                type="text"
+                value={nomProduit}
+                onChange={(e) => setNomProduit(e.target.value.slice(0, 60))}
+                style={STYLE_CHAMP}
+              />
+            </label>
+          )}
+        </div>
+
+        <div style={{ marginTop: "auto" }}>
+          <button
+            onClick={surCreation}
+            disabled={!toutPret}
+            style={{
+              ...STYLE_CTA,
+              background: toutPret ? UI.orange : "#C9C9C9",
+              color: "#FFFFFF",
+              animation:
+                !toutPret && prixSaisi
+                  ? "pulsationEtape 1.2s ease-in-out infinite"
+                  : undefined,
+            }}
+          >
+            {!toutPret && prixSaisi
+              ? textes.analyse.ctaTermine
+              : textes.analyse.ctaCreer}
+          </button>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+const STYLE_PAGE = {
+  minHeight: "100dvh",
+  background: UI.fond,
+  color: UI.texte,
+  fontFamily: "var(--font-manrope)",
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  justifyContent: "center",
+} as const;
+
+const STYLE_LABEL = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 6,
+  fontSize: 18,
+  fontWeight: 700,
+} as const;
+
+const STYLE_CHAMP = {
+  width: "100%",
+  minHeight: 56,
+  borderRadius: 16,
+  border: "2px solid #D0D0D0",
+  padding: "0 16px",
+  fontSize: 20,
+  fontWeight: 600,
+  fontFamily: "var(--font-manrope)",
+  color: UI.texte,
+  background: "#FFFFFF",
+} as const;
+
+const STYLE_SUFFIXE = {
+  position: "absolute",
+  right: 16,
+  top: "50%",
+  transform: "translateY(-50%)",
+  fontSize: 18,
+  fontWeight: 700,
+  color: UI.texteSecondaire,
+} as const;
+
+const STYLE_PREFIXE = {
+  position: "absolute",
+  left: 16,
+  top: "50%",
+  transform: "translateY(-50%)",
+  fontSize: 20,
+  fontWeight: 700,
+  color: UI.texte,
+} as const;

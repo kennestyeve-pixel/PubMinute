@@ -42,3 +42,6 @@ next-env.d.ts
 
 # claude code (config locale personnelle)
 .claude/settings.local.json
+
+# fichiers du modèle de détourage (~54 Mo, retéléchargés par npm run detourage)
+/public/detourage/

@@ -87,13 +87,24 @@ export default function Analyse() {
     lance.current = true;
 
     // background/ et detection/ en parallèle (ARCHITECTURE.md §8)
-    moteurDetourage.detourer(photo.dataUrl).then(setPhotoDetouree);
+    moteurDetourage.detourer(photo.dataUrl).then(setPhotoDetouree, (erreur) => {
+      // Jamais bloquant : sans détourage, l'affiche part de la photo brute
+      // plutôt que de laisser le commerçant attendre sans fin.
+      console.error("Détourage impossible, photo brute utilisée :", erreur);
+      setPhotoDetouree(photo.dataUrl);
+    });
     moteurAnalyse.analyser(photo.dataUrl).then((res) => {
       setResultat(res);
       setNomProduit(res.nomProduit);
       setTimeout(() => setRedactionFinie(true), DELAI_REDACTION_MS);
     });
+  }, [photo]);
 
+  // Minuterie « c'est plus long que d'habitude », à part : sous StrictMode
+  // (dev), le nettoyage du 1er passage annulait la minuterie pour toujours
+  // quand elle vivait dans l'effet gardé par lance.current.
+  useEffect(() => {
+    if (!photo) return;
     const minuterie = setTimeout(() => setLent(true), SEUIL_LENTEUR_MS);
     return () => clearTimeout(minuterie);
   }, [photo]);

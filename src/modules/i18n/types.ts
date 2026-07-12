@@ -56,4 +56,21 @@ export interface Textes {
     disponibleCommandez: string;
     prixEnMp: string;
   };
+  /**
+   * Carrousel avant/après de l'écran A1 : ces affiches de DÉMO parlent au
+   * commerçant qui découvre l'app — elles suivent sa langue. (La décision
+   * « contenu généré en français » ne concerne que les vraies affiches.)
+   */
+  demo: {
+    telephone: ProduitDemo;
+    parfum: ProduitDemo;
+    perceuse: ProduitDemo;
+  };
+}
+
+/** Textes d'une affiche de démonstration du carrousel A1. */
+export interface ProduitDemo {
+  nomProduit: string;
+  detailQuiVend: string;
+  accroche: string;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PosterTemplate } from "@/modules/poster/PosterTemplate";
 import type { AfficheData } from "@/modules/poster/types";
 import {
@@ -8,6 +8,7 @@ import {
   PerceuseDemo,
   TelephoneDemo,
 } from "@/modules/poster/produits-demo";
+import { useTextes } from "@/modules/i18n";
 import { UI } from "@/config/ui";
 
 /**
@@ -15,67 +16,66 @@ import { UI } from "@/config/ui";
  * la preuve avant l'effort (pattern Canva). 3 paires « photo banale → affiche
  * premium » sur les 3 catégories validées, défilement automatique toutes les 3 s.
  * Aucune image téléchargée : l'« après » est le vrai template rendu en direct.
+ * Les textes des affiches de démo suivent la langue du commerçant (i18n/demo).
  */
-
-const PAIRES: { avant: React.ReactNode; apres: AfficheData }[] = [
-  {
-    avant: <TelephoneDemo />,
-    apres: {
-      produitVisuel: <TelephoneDemo />,
-      nomProduit: "Samsung Galaxy A15",
-      detailQuiVend: "128 Go",
-      accroche: "GRAND ÉCRAN. PETIT PRIX.",
-      categorie: "electronique",
-      prix: 85000,
-      ancienPrix: 95000,
-      telephone: "690000000",
-      boutique: "Chez Styve — Douala",
-    },
-  },
-  {
-    avant: <ParfumDemo />,
-    apres: {
-      produitVisuel: <ParfumDemo />,
-      nomProduit: "Sauvage — Eau de Parfum",
-      detailQuiVend: "100 ml",
-      accroche: "ON SE RETOURNERA SUR VOUS.",
-      categorie: "parfumerie_cosmetique",
-      prix: 45000,
-      ancienPrix: null,
-      telephone: "677112233",
-      boutique: "Belle Étoile — Yaoundé",
-    },
-  },
-  {
-    avant: <PerceuseDemo />,
-    apres: {
-      produitVisuel: <PerceuseDemo />,
-      nomProduit: "Perceuse à percussion Total",
-      detailQuiVend: "750 W",
-      accroche: "L'OUTIL QUI NE VOUS LÂCHE PAS.",
-      categorie: "quincaillerie",
-      prix: 38500,
-      ancienPrix: 45000,
-      telephone: "655445566",
-      boutique: "Quincaillerie du Rond-Point",
-    },
-  },
-];
 
 const DELAI_MS = 3000;
 
 export function CarrouselAvantApres() {
+  const textes = useTextes();
   const [index, setIndex] = useState(0);
+
+  const paires: { avant: React.ReactNode; apres: AfficheData }[] = useMemo(
+    () => [
+      {
+        avant: <TelephoneDemo />,
+        apres: {
+          produitVisuel: <TelephoneDemo />,
+          ...textes.demo.telephone,
+          categorie: "electronique",
+          prix: 85000,
+          ancienPrix: 95000,
+          telephone: "690000000",
+          boutique: "Chez Styve — Douala",
+        },
+      },
+      {
+        avant: <ParfumDemo />,
+        apres: {
+          produitVisuel: <ParfumDemo />,
+          ...textes.demo.parfum,
+          categorie: "parfumerie_cosmetique",
+          prix: 45000,
+          ancienPrix: null,
+          telephone: "677112233",
+          boutique: "Belle Étoile — Yaoundé",
+        },
+      },
+      {
+        avant: <PerceuseDemo />,
+        apres: {
+          produitVisuel: <PerceuseDemo />,
+          ...textes.demo.perceuse,
+          categorie: "quincaillerie",
+          prix: 38500,
+          ancienPrix: 45000,
+          telephone: "655445566",
+          boutique: "Quincaillerie du Rond-Point",
+        },
+      },
+    ],
+    [textes],
+  );
 
   useEffect(() => {
     const minuterie = setInterval(
-      () => setIndex((i) => (i + 1) % PAIRES.length),
+      () => setIndex((i) => (i + 1) % paires.length),
       DELAI_MS,
     );
     return () => clearInterval(minuterie);
-  }, []);
+  }, [paires.length]);
 
-  const paire = PAIRES[index];
+  const paire = paires[index];
 
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
@@ -113,13 +113,13 @@ export function CarrouselAvantApres() {
 
         {/* Après : la vraie affiche, rendue par le template validé */}
         <div style={{ borderRadius: 12, overflow: "hidden", boxShadow: "0 4px 14px rgba(15,36,86,0.25)" }}>
-          <PosterTemplate data={paire.apres} largeur={132} />
+          <PosterTemplate data={paire.apres} largeur={132} textes={textes.template} />
         </div>
       </div>
 
       {/* Points d'étape du carrousel */}
       <div style={{ display: "flex", gap: 6 }}>
-        {PAIRES.map((_, i) => (
+        {paires.map((_, i) => (
           <span
             key={i}
             style={{

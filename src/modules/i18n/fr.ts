@@ -44,4 +44,21 @@ export const fr: Textes = {
     disponibleCommandez: "Disponible — Commandez sur WhatsApp",
     prixEnMp: "PRIX EN MP",
   },
+  demo: {
+    telephone: {
+      nomProduit: "Samsung Galaxy A15",
+      detailQuiVend: "128 Go",
+      accroche: "GRAND ÉCRAN. PETIT PRIX.",
+    },
+    parfum: {
+      nomProduit: "Sauvage — Eau de Parfum",
+      detailQuiVend: "100 ml",
+      accroche: "ON SE RETOURNERA SUR VOUS.",
+    },
+    perceuse: {
+      nomProduit: "Perceuse à percussion Total",
+      detailQuiVend: "750 W",
+      accroche: "L'OUTIL QUI NE VOUS LÂCHE PAS.",
+    },
+  },
 };

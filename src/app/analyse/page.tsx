@@ -313,7 +313,9 @@ export default function Analyse() {
 
           {resultat && (
             <label style={STYLE_LABEL}>
-              {textes.analyse.labelNomProduit} <span style={{ color: UI.vert }}>✓</span>
+              {textes.analyse.labelNomProduit}{" "}
+              {/* La coche n'affirme « trouvé » que si le moteur a vraiment un nom */}
+              {resultat.nomProduit && <span style={{ color: UI.vert }}>✓</span>}
               <input
                 type="text"
                 value={nomProduit}

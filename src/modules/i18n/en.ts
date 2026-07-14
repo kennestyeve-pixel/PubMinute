@@ -64,4 +64,35 @@ export const en: Textes = {
       accroche: "POWER YOU CAN TRUST.",
     },
   },
+  // Même identité publicitaire que les accroches démo validées le 12/07.
+  accrochesSecours: {
+    electronique: [
+      "BIG PERFORMANCE. SMALL PRICE.",
+      "POWER WITHOUT THE PRICE TAG.",
+      "DUAL SIM. ZERO COMPROMISE.",
+      "FAST. RELIABLE. YOURS.",
+      "TECHNOLOGY THAT KEEPS ITS WORD.",
+    ],
+    parfumerie_cosmetique: [
+      "LEAVE A LASTING IMPRESSION.",
+      "YOUR INVISIBLE SIGNATURE.",
+      "THE SKIN YOU DESERVE.",
+      "A SCENT THEY WON'T FORGET.",
+      "FEEL IRRESISTIBLE.",
+    ],
+    quincaillerie: [
+      "BUILT TO LAST.",
+      "POWER YOU CAN TRUST.",
+      "SOLID WORK, FAIR PRICE.",
+      "TOOLS THAT DON'T QUIT.",
+      "THE JOBSITE COUNTS ON IT.",
+    ],
+    autre: [
+      "YOU'LL LOVE IT.",
+      "THE RIGHT CHOICE, RIGHT NOW.",
+      "IT'S WAITING FOR YOU.",
+      "MADE TO MAKE LIFE EASIER.",
+      "TREAT YOURSELF, NO REGRETS.",
+    ],
+  },
 };

@@ -22,7 +22,7 @@ import {
   lirePhotoJsonPourAnalyse,
 } from "@/modules/upload/session";
 import { formatPrix, formatTelephone } from "@/modules/poster/format";
-import { useTextes } from "@/modules/i18n";
+import { useLangue, useTextes } from "@/modules/i18n";
 import { STYLE_CTA, UI } from "@/config/ui";
 import { EtapesAnalyse, type Etape } from "./EtapesAnalyse";
 
@@ -46,6 +46,7 @@ const SEUIL_LENTEUR_MS = 15000;
 export default function Analyse() {
   const router = useRouter();
   const textes = useTextes();
+  const langue = useLangue();
 
   const photoJson = useSyncExternalStore(
     sansAbonnement,
@@ -93,12 +94,12 @@ export default function Analyse() {
       console.error("Détourage impossible, photo brute utilisée :", erreur);
       setPhotoDetouree(photo.dataUrl);
     });
-    moteurAnalyse.analyser(photo.dataUrl).then((res) => {
+    moteurAnalyse.analyser(photo.dataUrl, langue).then((res) => {
       setResultat(res);
       setNomProduit(res.nomProduit);
       setTimeout(() => setRedactionFinie(true), DELAI_REDACTION_MS);
     });
-  }, [photo]);
+  }, [photo, langue]);
 
   // Minuterie « c'est plus long que d'habitude », à part : sous StrictMode
   // (dev), le nettoyage du 1er passage annulait la minuterie pour toujours

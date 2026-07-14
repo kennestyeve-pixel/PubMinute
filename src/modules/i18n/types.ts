@@ -5,11 +5,12 @@
  * Le typage est le filet de sécurité : chaque langue doit fournir TOUS les
  * textes, sinon le build échoue. Ajouter une langue = ajouter un fichier.
  *
- * Hors périmètre (volontairement) : le CONTENU généré pour l'affiche
- * (accroches IA, accroches de secours des catégories) reste en français —
- * la langue de l'affiche s'adressera au client du commerçant et sera traitée
- * avec le module detection/ (API Anthropic).
+ * Décision CEO révisée le 12/07/2026 : le contenu de l'affiche suit la
+ * langue active de l'app — accroches de secours ci-dessous dès maintenant,
+ * accroches générées par produit ET par langue avec l'API Anthropic ensuite.
  */
+
+import type { CategorieId } from "@/config/categories";
 
 export type Langue = "fr" | "en";
 
@@ -66,6 +67,12 @@ export interface Textes {
     parfum: ProduitDemo;
     perceuse: ProduitDemo;
   };
+  /**
+   * Accroches de secours par catégorie : posées sur l'affiche quand l'IA n'a
+   * rien proposé de valide (et par le moteur simulé d'ici l'API Anthropic).
+   * Toujours ≥ 5 par catégorie, ≤ 6 mots, zéro cliché banni.
+   */
+  accrochesSecours: Record<CategorieId, string[]>;
 }
 
 /** Textes d'une affiche de démonstration du carrousel A1. */

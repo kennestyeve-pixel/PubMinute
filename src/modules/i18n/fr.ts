@@ -61,4 +61,34 @@ export const fr: Textes = {
       accroche: "L'OUTIL QUI NE VOUS LÂCHE PAS.",
     },
   },
+  accrochesSecours: {
+    electronique: [
+      "GRAND ÉCRAN. PETIT PRIX.",
+      "LA PUISSANCE, SANS SE RUINER.",
+      "DOUBLE SIM. ZÉRO COMPROMIS.",
+      "RAPIDE. FIABLE. À VOUS.",
+      "LA TECHNOLOGIE QUI TIENT PAROLE.",
+    ],
+    parfumerie_cosmetique: [
+      "ON SE RETOURNERA SUR VOUS.",
+      "VOTRE SIGNATURE INVISIBLE.",
+      "LA PEAU QUE VOUS MÉRITEZ.",
+      "UN SILLAGE QU'ON N'OUBLIE PAS.",
+      "SENTEZ-VOUS IRRÉSISTIBLE.",
+    ],
+    quincaillerie: [
+      "FAIT POUR DURER.",
+      "L'OUTIL QUI NE VOUS LÂCHE PAS.",
+      "DU SOLIDE, AU BON PRIX.",
+      "TRAVAILLEZ SANS CASSER.",
+      "LE CHANTIER PEUT COMPTER DESSUS.",
+    ],
+    autre: [
+      "VOUS ALLEZ L'ADORER.",
+      "LE BON CHOIX, AU BON MOMENT.",
+      "IL N'ATTEND QUE VOUS.",
+      "PENSÉ POUR VOUS SIMPLIFIER LA VIE.",
+      "CRAQUEZ SANS REGRET.",
+    ],
+  },
 };

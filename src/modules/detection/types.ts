@@ -1,4 +1,5 @@
 import type { CategorieId } from "@/config/categories";
+import type { Langue } from "@/modules/i18n";
 
 /** Types du module detection/ — analyse produit + contenu marketing (STACK.md §4). */
 
@@ -21,7 +22,11 @@ export interface ResultatAnalyse {
  * Interface unique du moteur d'analyse. L'écran A2 ne connaît que ce contrat :
  * moteur simulé aujourd'hui, Claude (claude-haiku-4-5, vision + structured
  * outputs) à l'étape suivante, sans toucher à l'UI.
+ *
+ * `langue` : le contenu de l'affiche (accroche) suit la langue active de
+ * l'app — accroches de secours i18n aujourd'hui, génération par produit et
+ * par langue avec l'API demain (décision CEO du 12/07).
  */
 export interface MoteurAnalyse {
-  analyser(photoDataUrl: string): Promise<ResultatAnalyse>;
+  analyser(photoDataUrl: string, langue: Langue): Promise<ResultatAnalyse>;
 }

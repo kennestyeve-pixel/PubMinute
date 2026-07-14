@@ -1,4 +1,4 @@
-import { CATEGORIES } from "@/config/categories";
+import { TEXTES, type Langue } from "@/modules/i18n";
 import type { MoteurAnalyse, ResultatAnalyse } from "./types";
 
 /**
@@ -18,9 +18,10 @@ import type { MoteurAnalyse, ResultatAnalyse } from "./types";
 const DELAI_MS = 3200;
 
 export const moteurAnalyseSimule: MoteurAnalyse = {
-  async analyser(photoDataUrl: string): Promise<ResultatAnalyse> {
+  async analyser(photoDataUrl: string, langue: Langue): Promise<ResultatAnalyse> {
     await new Promise((r) => setTimeout(r, DELAI_MS));
-    const secours = CATEGORIES.autre.accrochesSecours;
+    // L'accroche suit la langue active de l'app (décision CEO du 12/07)
+    const secours = TEXTES[langue].accrochesSecours.autre;
     return {
       nomProduit: "",
       categorie: "autre",

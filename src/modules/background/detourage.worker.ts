@@ -31,8 +31,27 @@ const portee = self as unknown as {
   postMessage: (reponse: Reponse) => void;
 };
 
-portee.onmessage = async (evenement) => {
-  const { id, photoDataUrl, publicPath } = evenement.data;
+/**
+ * File d'attente stricte : removeBackground() partage une session ONNX
+ * mémoïsée (même modèle, réutilisée entre affiches — voulu). Le marshaling
+ * de session.run() dans onnxruntime-web passe par une pile WASM UNIQUE au
+ * niveau du module (stackSave/stackAlloc/stackRestore) : deux appels
+ * concurrents à removeBackground() se disputent cette même pile pendant le
+ * await de l'inférence native, ce qui peut faire ressortir le résultat
+ * (l'image) d'une AUTRE requête que celle demandée — bug confirmé RC1
+ * (affiche avec une ancienne photo alors que le texte correspond au nouveau
+ * produit). `onmessage` étant async, un 2ᵉ message peut arriver avant la fin
+ * du 1ᵉʳ (ex. le commerçant enchaîne une 2ᵉ photo) ; cette file garantit
+ * qu'un détourage ne démarre jamais avant que le précédent soit
+ * intégralement résolu ou rejeté.
+ */
+let file: Promise<void> = Promise.resolve();
+
+portee.onmessage = (evenement) => {
+  file = file.then(() => traiterDemande(evenement.data));
+};
+
+async function traiterDemande({ id, photoDataUrl, publicPath }: Demande): Promise<void> {
   try {
     const blob = await removeBackground(photoDataUrl, {
       publicPath,
@@ -43,7 +62,7 @@ portee.onmessage = async (evenement) => {
   } catch (erreur) {
     portee.postMessage({ id, ok: false, message: String(erreur) });
   }
-};
+}
 
 function blobVersDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {

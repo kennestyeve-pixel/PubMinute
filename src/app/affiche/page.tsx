@@ -166,8 +166,12 @@ export default function Affiche() {
       // Filet de sécurité : si la tentative automatique d'ajout à la galerie
       // (au montage) a échoué ou n'a jamais abouti, on la retente ici — sans
       // ça, l'affiche pouvait s'exporter/se partager avec succès tout en
-      // restant absente de « Mes affiches » pour toujours.
-      void assurerAjoutGalerie(blob, brouillon.nomProduit);
+      // restant absente de « Mes affiches » pour toujours. AWAIT obligatoire
+      // (pas de fire-and-forget) : sinon ce bouton peut se réactiver et
+      // laisser le commerçant filer vers « Mes affiches » avant que
+      // l'écriture IndexedDB ne soit committée — la galerie paraît vide
+      // alors que le PNG a bien été téléchargé (bug RC1 confirmé).
+      await assurerAjoutGalerie(blob, brouillon.nomProduit);
       await enregistrerOuPartagerPoster(blob, nomFichierPoster(brouillon.nomProduit));
     } catch (erreur) {
       const message = erreur instanceof Error ? erreur.message : String(erreur);

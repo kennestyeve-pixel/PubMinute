@@ -1,4 +1,5 @@
 import type { PhotoPrete } from "./types";
+import { tracer } from "@/modules/diagnostic/journal";
 
 /**
  * Passage de la photo validée de l'écran A1 vers l'écran A2 (analyse).
@@ -10,7 +11,15 @@ import type { PhotoPrete } from "./types";
 const CLE_PHOTO = "pubminute.photo-pour-analyse";
 
 export function enregistrerPhotoPourAnalyse(photo: PhotoPrete): void {
-  sessionStorage.setItem(CLE_PHOTO, JSON.stringify(photo));
+  const brut = JSON.stringify(photo);
+  try {
+    sessionStorage.setItem(CLE_PHOTO, brut);
+    tracer(`9b. sessionStorage.setItem(photo) réussi — longueur=${brut.length} o`);
+  } catch (erreur) {
+    const message = erreur instanceof Error ? erreur.message : String(erreur);
+    tracer(`9b. ERREUR sessionStorage.setItem(photo) — longueur=${brut.length} o : ${message}`);
+    throw erreur;
+  }
 }
 
 /** Après « Nouvelle affiche » : on repart proprement. */

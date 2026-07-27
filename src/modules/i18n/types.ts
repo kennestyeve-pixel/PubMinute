@@ -42,6 +42,7 @@ export interface Textes {
     modifierInfos: string;
     erreurPrix: string;
     erreurNumero: string;
+    erreurNomProduit: string;
     ctaCreer: string;
     ctaTermine: string;
     aucunePhoto: string;
@@ -51,6 +52,27 @@ export interface Textes {
   affiche: {
     aucuneAffiche: string;
     nouvelleAffiche: string;
+    enregistrer: string;
+    enregistrementEnCours: string;
+    erreurExport: string;
+    mesAffiches: string;
+    /** Ajout automatique à Mes affiches (IndexedDB) échoué — l'affiche reste utilisable, mais ne sera pas retrouvée dans la galerie. */
+    pasAjouteeGalerie: string;
+  };
+  /** Écran « Mes affiches » — historique local (IndexedDB) des affiches générées. */
+  galerie: {
+    titre: string;
+    vide: string;
+    /** Distinct de `vide` : le chargement a échoué (IndexedDB), pas de galerie réellement vide — sans quoi le commerçant croirait ses affiches perdues. */
+    erreurChargement: string;
+    retour: string;
+    ouvrir: string;
+    telecharger: string;
+    partager: string;
+    supprimer: string;
+    confirmerSuppression: string;
+    fermer: string;
+    partageIndisponible: string;
   };
   /** Textes fixes posés SUR l'affiche (suivent la langue choisie par le commerçant). */
   template: {

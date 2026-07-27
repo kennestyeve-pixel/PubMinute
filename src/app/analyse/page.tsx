@@ -42,6 +42,15 @@ const sansAbonnement = () => () => {};
 /** Délai purement narratif entre « je regarde » et « j'écris » (même appel API). */
 const DELAI_REDACTION_MS = 700;
 const SEUIL_LENTEUR_MS = 15000;
+/**
+ * Filet de sécurité : sans lui, un détourage qui ne répond jamais (fetch du
+ * modèle bloqué, cf. historique CDN lent) laisse le CTA grisé indéfiniment —
+ * aucune des deux promesses (résolution/rejet) du worker ne se déclenche.
+ * 45 s couvre largement l'inférence mesurée (~20 s, cf. detourage.worker.ts)
+ * même avec un téléchargement de modèle lent ; au-delà, la photo brute part
+ * telle quelle (même repli que celui déjà prévu pour un rejet).
+ */
+const DELAI_MAX_DETOURAGE_MS = 45000;
 
 export default function Analyse() {
   const router = useRouter();
@@ -67,6 +76,7 @@ export default function Analyse() {
 
   // ---- État du travail des moteurs ----
   const lance = useRef(false);
+  const detourageResolu = useRef(false);
   const [photoDetouree, setPhotoDetouree] = useState<string | null>(null);
   const [resultat, setResultat] = useState<ResultatAnalyse | null>(null);
   const [redactionFinie, setRedactionFinie] = useState(false);
@@ -78,7 +88,7 @@ export default function Analyse() {
   const [telephone, setTelephone] = useState("");
   const [boutique, setBoutique] = useState("");
   const [modifierInfos, setModifierInfos] = useState(false);
-  const [erreur, setErreur] = useState<"prix" | "telephone" | null>(null);
+  const [erreur, setErreur] = useState<"prix" | "telephone" | "nomProduit" | null>(null);
 
   const premiereFois = infosMemorisees === null;
   const infosVisibles = premiereFois || modifierInfos;
@@ -88,26 +98,65 @@ export default function Analyse() {
     lance.current = true;
 
     // background/ et detection/ en parallèle (ARCHITECTURE.md §8)
-    moteurDetourage.detourer(photo.dataUrl).then(setPhotoDetouree, (erreur) => {
-      // Jamais bloquant : sans détourage, l'affiche part de la photo brute
-      // plutôt que de laisser le commerçant attendre sans fin.
-      console.error("Détourage impossible, photo brute utilisée :", erreur);
-      setPhotoDetouree(photo.dataUrl);
-    });
-    moteurAnalyse.analyser(photo.dataUrl, langue).then((res) => {
-      setResultat(res);
-      setNomProduit(res.nomProduit);
-      setTimeout(() => setRedactionFinie(true), DELAI_REDACTION_MS);
-    });
-  }, [photo, langue]);
+    moteurDetourage.detourer(photo.dataUrl).then(
+      (dataUrl) => {
+        if (detourageResolu.current) return; // la minuterie de repli a déjà tranché
+        detourageResolu.current = true;
+        setPhotoDetouree(dataUrl);
+      },
+      (erreur) => {
+        // Jamais bloquant : sans détourage, l'affiche part de la photo brute
+        // plutôt que de laisser le commerçant attendre sans fin.
+        if (detourageResolu.current) return;
+        detourageResolu.current = true;
+        console.error("Détourage impossible, photo brute utilisée :", erreur);
+        setPhotoDetouree(photo.dataUrl);
+      },
+    );
+    moteurAnalyse.analyser(photo.dataUrl, langue).then(
+      (res) => {
+        setResultat(res);
+        setNomProduit(res.nomProduit);
+        setTimeout(() => setRedactionFinie(true), DELAI_REDACTION_MS);
+      },
+      (erreur) => {
+        // Filet de sécurité : les moteurs actuels (moteur-claude.ts,
+        // moteur-simule.ts) ne rejettent jamais (secours interne systématique),
+        // mais sans ce repli un rejet inattendu laisserait le CTA grisé pour
+        // toujours — même logique que le filet de détourage ci-dessus.
+        console.error("moteurAnalyse.analyser() a rejeté, secours générique :", erreur);
+        const secours = textes.accrochesSecours.autre;
+        setResultat({
+          nomProduit: "",
+          categorie: "autre",
+          detailQuiVend: null,
+          accroche: secours[photo.dataUrl.length % secours.length],
+        });
+        setNomProduit("");
+        setTimeout(() => setRedactionFinie(true), DELAI_REDACTION_MS);
+      },
+    );
+  }, [photo, langue, textes]);
 
-  // Minuterie « c'est plus long que d'habitude », à part : sous StrictMode
-  // (dev), le nettoyage du 1er passage annulait la minuterie pour toujours
-  // quand elle vivait dans l'effet gardé par lance.current.
+  // Minuteries « c'est plus long que d'habitude » et filet de sécurité
+  // détourage, à part : sous StrictMode (dev), le nettoyage du 1er passage
+  // annulait la minuterie pour toujours quand elle vivait dans l'effet
+  // gardé par lance.current.
   useEffect(() => {
     if (!photo) return;
-    const minuterie = setTimeout(() => setLent(true), SEUIL_LENTEUR_MS);
-    return () => clearTimeout(minuterie);
+    const minuterieLenteur = setTimeout(() => setLent(true), SEUIL_LENTEUR_MS);
+    const minuterieDetourage = setTimeout(() => {
+      if (detourageResolu.current) return; // déjà résolu (succès ou rejet) entre-temps
+      detourageResolu.current = true;
+      console.error(
+        `Détourage : délai dépassé (${DELAI_MAX_DETOURAGE_MS / 1000}s), photo brute utilisée`,
+      );
+      setPhotoDetouree(photo.dataUrl);
+    }, DELAI_MAX_DETOURAGE_MS);
+    return () => {
+      clearTimeout(minuterieLenteur);
+      clearTimeout(minuterieDetourage);
+    };
   }, [photo]);
 
   // Dès la 2ᵉ affiche : les infos mémorisées servent telles quelles ;
@@ -153,13 +202,22 @@ export default function Analyse() {
     }
     if (!resultat || !photoDetouree) return; // CTA grisé : ne devrait pas arriver
 
+    // Si l'IA n'a pas reconnu le produit (nomProduit vide) et que le
+    // commerçant n'a rien saisi à la place, on ne génère pas une affiche
+    // avec un nom vide — sans ce garde-fou, l'affiche part quand même.
+    const nomProduitFinal = nomProduit.trim() || resultat.nomProduit.trim();
+    if (!nomProduitFinal) {
+      setErreur("nomProduit");
+      return;
+    }
+
     const boutiqueFinale = infosVisibles
       ? boutique
       : (infosMemorisees?.boutique ?? "");
     enregistrerInfosCommercant({ telephone: chiffresTel, boutique: boutiqueFinale });
     enregistrerBrouillon({
       photoDetoureeUrl: photoDetouree,
-      nomProduit: nomProduit.trim() || resultat.nomProduit,
+      nomProduit: nomProduitFinal,
       detailQuiVend: resultat.detailQuiVend,
       accroche: resultat.accroche,
       categorie: resultat.categorie,
@@ -320,9 +378,20 @@ export default function Analyse() {
               <input
                 type="text"
                 value={nomProduit}
-                onChange={(e) => setNomProduit(e.target.value.slice(0, 60))}
-                style={STYLE_CHAMP}
+                onChange={(e) => {
+                  setNomProduit(e.target.value.slice(0, 60));
+                  if (erreur === "nomProduit") setErreur(null);
+                }}
+                style={{
+                  ...STYLE_CHAMP,
+                  borderColor: erreur === "nomProduit" ? UI.orange : "#D0D0D0",
+                }}
               />
+              {erreur === "nomProduit" && (
+                <span style={{ color: UI.orange, fontSize: 18, fontWeight: 700 }}>
+                  {textes.analyse.erreurNomProduit}
+                </span>
+              )}
             </label>
           )}
         </div>

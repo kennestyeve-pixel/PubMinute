@@ -2,6 +2,8 @@ import type { CSSProperties } from "react";
 import type { AfficheData } from "./types";
 import { calculReduction, formatPrix, formatTelephone } from "./format";
 import { fr } from "@/modules/i18n/fr";
+import type { PosterTheme } from "./themes/types";
+import { themeParDefaut } from "./themes/ThemeLibrary";
 
 /**
  * Template d'affiche premium PubMinute — implémentation du contrat
@@ -10,17 +12,16 @@ import { fr } from "@/modules/i18n/fr";
  * Le rendu est conçu en pixels sur un canevas fixe 1080 × 1350 (format 4:5),
  * puis mis à l'échelle via `largeur`. Toutes les tailles ci-dessous sont
  * celles de la spécification (hiérarchie §7 v2).
+ *
+ * L'identité visuelle (couleurs, dégradés, formes décoratives, badge prix,
+ * halo, bande d'action, typographie) vient entièrement de `theme` (voir
+ * modules/poster/themes/) — ce composant ne code plus aucune couleur en dur.
+ * Seuls restent fixes ici les invariants PubMinute : dimensions du canevas,
+ * proportions des 3 zones, familles de police, opacité du filigrane.
  */
 
 const CANEVAS_L = 1080;
 const CANEVAS_H = 1350;
-
-// Palette (DESIGN-AFFICHE.md — « rien d'autre, jamais »)
-const BLEU_NUIT = "#0F2456";
-const BLEU_HALO = "#1D3D8F";
-const BLEU_HALO_CLAIR = "#2B54B8"; // halo éclairci d'un cran (produit sombre)
-const ORANGE = "#FF6B2C";
-const VERT = "#1FA855";
 
 /** Textes fixes posés sur l'affiche — dans la langue choisie par le commerçant. */
 export interface TextesAffiche {
@@ -32,10 +33,12 @@ interface Props {
   data: AfficheData;
   /** Largeur d'affichage en px (le canevas 1080×1350 est mis à l'échelle). */
   largeur?: number;
-  /** Éclaircit le halo (règle « produit sombre » — piloté plus tard par le module background/). */
+  /** Éclaircit le halo (règle « produit sombre », pilotée plus tard par le module background/). */
   produitSombre?: boolean;
   /** Défaut : français (composant pur, utilisable côté serveur — pas de hook ici). */
   textes?: TextesAffiche;
+  /** Identité visuelle de l'affiche. Défaut : thème « Bleu Premium » (design historique). */
+  theme?: PosterTheme;
 }
 
 export function PosterTemplate({
@@ -43,12 +46,21 @@ export function PosterTemplate({
   largeur = 360,
   produitSombre = false,
   textes = fr.template,
+  theme = themeParDefaut(),
 }: Props) {
   const echelle = largeur / CANEVAS_L;
   const reduction =
     data.prix !== null ? calculReduction(data.prix, data.ancienPrix) : null;
   const afficherAncienPrix =
     data.prix !== null && !!data.ancienPrix && data.ancienPrix > data.prix;
+  const Decor = theme.Decor;
+  const DecorAvant = theme.DecorAvant;
+
+  // Le produit (zone fonctionnelle) reste toujours à sa position fixe ;
+  // seule la géométrie du halo décoratif derrière lui varie par thème.
+  const haloTaille = theme.halo.taille ?? 640;
+  const haloCentreX = theme.halo.centreX ?? 540;
+  const haloCentreY = theme.halo.centreY ?? 655;
 
   return (
     <div
@@ -59,17 +71,28 @@ export function PosterTemplate({
         flexShrink: 0,
       }}
     >
+      {/* Classes dédiées plutôt que `style={{ fontFamily: "var(--font-x)" }}` :
+          l'export PNG (html-to-image, modules/poster/export.ts) lit
+          `node.style.fontFamily` en priorité — un style inline non résolu —
+          au lieu de la valeur calculée, et n'embarquerait pas la bonne police
+          dans l'image exportée si on gardait un style inline ici. */}
+      <style>{`
+        .pm-manrope { font-family: var(--font-manrope); }
+        .pm-anton { font-family: var(--font-anton); }
+      `}</style>
       <div
+        className="pm-manrope"
         style={{
           width: CANEVAS_L,
           height: CANEVAS_H,
           transform: `scale(${echelle})`,
           transformOrigin: "top left",
           position: "relative",
-          background: BLEU_NUIT,
-          fontFamily: "var(--font-manrope)",
+          background: theme.palette.fond,
         }}
       >
+        {Decor && <Decor produitSombre={produitSombre} />}
+
         {/* ZONE 1 — ACCROCHE (18 %) : l'Intérêt */}
         <div
           style={{
@@ -85,14 +108,14 @@ export function PosterTemplate({
           }}
         >
           <span
+            className="pm-anton"
             style={{
-              fontFamily: "var(--font-anton)",
               fontSize: 88,
               lineHeight: 1.08,
-              color: "#FFFFFF",
+              color: theme.palette.texteAccroche,
               textAlign: "center",
-              letterSpacing: 2,
-              textTransform: "uppercase",
+              letterSpacing: theme.typographie.accrocheLetterSpacing,
+              textTransform: theme.typographie.accrocheTransform,
             }}
           >
             {data.accroche}
@@ -104,12 +127,15 @@ export function PosterTemplate({
         <div
           style={{
             position: "absolute",
-            left: 540 - 320,
-            top: 655 - 320,
-            width: 640,
-            height: 640,
-            borderRadius: "50%",
-            background: produitSombre ? BLEU_HALO_CLAIR : BLEU_HALO,
+            left: haloCentreX - haloTaille / 2,
+            top: haloCentreY - haloTaille / 2,
+            width: haloTaille,
+            height: haloTaille,
+            borderRadius: theme.halo.forme ?? "50%",
+            clipPath: theme.halo.clipPath,
+            background: produitSombre ? theme.halo.fondProduitSombre : theme.halo.fond,
+            boxShadow: theme.halo.ombre,
+            border: theme.halo.bordure,
           }}
         />
 
@@ -137,13 +163,13 @@ export function PosterTemplate({
             ) : null)}
         </div>
 
-        {/* Bloc prix : ancrage + badge orange incliné –8° (effet von Restorff) */}
+        {/* Bloc prix : ancrage + badge incliné (effet von Restorff) */}
         <div
           style={{
             position: "absolute",
-            left: 570,
-            top: 790,
-            transform: "rotate(-8deg)",
+            left: 570 + (theme.badgePrix.decalageX ?? 0),
+            top: 790 + (theme.badgePrix.decalageY ?? 0),
+            transform: `rotate(${theme.badgePrix.rotation}deg)`,
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
@@ -154,7 +180,7 @@ export function PosterTemplate({
               style={{
                 fontSize: 44,
                 fontWeight: 500,
-                color: "rgba(255,255,255,0.6)",
+                color: theme.badgePrix.ancienPrixCouleur,
                 textDecoration: "line-through",
                 textDecorationThickness: 4,
                 marginBottom: 8,
@@ -164,60 +190,78 @@ export function PosterTemplate({
             </span>
           )}
 
-          <div
-            style={{
-              position: "relative",
-              background: ORANGE,
-              borderRadius: 999,
-              padding: "28px 64px",
-              textAlign: "center",
-            }}
-          >
-            {reduction !== null && (
+          <div style={{ position: "relative" }}>
+            {theme.badgePrix.doublure && (
               <div
+                aria-hidden
                 style={{
                   position: "absolute",
-                  top: -26,
-                  left: -48,
-                  background: "#FFFFFF",
-                  color: BLEU_NUIT,
-                  fontFamily: "var(--font-anton)",
-                  fontSize: 40,
-                  padding: "8px 20px",
-                  borderRadius: 12,
+                  inset: 0,
+                  transform: `translate(${theme.badgePrix.doublure.decalageX}px, ${theme.badgePrix.doublure.decalageY}px)`,
+                  background: theme.badgePrix.doublure.fond,
+                  borderRadius: theme.badgePrix.formeRadius,
+                  border: theme.badgePrix.doublure.bordure,
                 }}
-              >
-                –{reduction} %
-              </div>
+              />
             )}
-            {data.prix !== null ? (
-              <>
+            <div
+              style={{
+                position: "relative",
+                background: theme.badgePrix.fond,
+                borderRadius: theme.badgePrix.formeRadius,
+                padding: "28px 64px",
+                textAlign: "center",
+                boxShadow: theme.badgePrix.ombre,
+                border: theme.badgePrix.bordure,
+              }}
+            >
+              {reduction !== null && (
                 <div
+                  className="pm-anton"
                   style={{
-                    fontFamily: "var(--font-anton)",
-                    fontSize: 104,
-                    lineHeight: 1,
-                    color: "#FFFFFF",
+                    position: "absolute",
+                    top: -26,
+                    left: -48,
+                    background: theme.badgePrix.badgeReduction.fond,
+                    color: theme.badgePrix.badgeReduction.texte,
+                    border: theme.badgePrix.badgeReduction.bordure,
+                    fontSize: 40,
+                    padding: "8px 20px",
+                    borderRadius: 12,
                   }}
                 >
-                  {formatPrix(data.prix)}
+                  –{reduction} %
                 </div>
-                <div style={{ fontSize: 40, fontWeight: 700, color: "#FFFFFF" }}>
-                  FCFA
+              )}
+              {data.prix !== null ? (
+                <>
+                  <div
+                    className="pm-anton"
+                    style={{
+                      fontSize: 104,
+                      lineHeight: 1,
+                      color: theme.badgePrix.texte,
+                    }}
+                  >
+                    {formatPrix(data.prix)}
+                  </div>
+                  <div style={{ fontSize: 40, fontWeight: 700, color: theme.badgePrix.texte }}>
+                    FCFA
+                  </div>
+                </>
+              ) : (
+                <div
+                  className="pm-anton"
+                  style={{
+                    fontSize: 72,
+                    lineHeight: 1.1,
+                    color: theme.badgePrix.texte,
+                  }}
+                >
+                  {textes.prixEnMp}
                 </div>
-              </>
-            ) : (
-              <div
-                style={{
-                  fontFamily: "var(--font-anton)",
-                  fontSize: 72,
-                  lineHeight: 1.1,
-                  color: "#FFFFFF",
-                }}
-              >
-                {textes.prixEnMp}
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </div>
 
@@ -230,8 +274,8 @@ export function PosterTemplate({
             top: 995,
             textAlign: "center",
             fontSize: 48,
-            fontWeight: 700,
-            color: "#FFFFFF",
+            fontWeight: theme.typographie.poidsNomProduit,
+            color: theme.palette.texteNomProduit,
             lineHeight: 1.2,
             display: "-webkit-box",
             WebkitLineClamp: 2,
@@ -241,7 +285,7 @@ export function PosterTemplate({
         >
           {data.nomProduit}
           {data.detailQuiVend && (
-            <span style={{ color: "rgba(255,255,255,0.75)", fontWeight: 500 }}>
+            <span style={{ color: theme.palette.texteDetail, fontWeight: 500 }}>
               {" "}
               · {data.detailQuiVend}
             </span>
@@ -256,7 +300,7 @@ export function PosterTemplate({
             top: 1050,
             fontSize: 32,
             fontWeight: 700,
-            color: "#FFFFFF",
+            color: theme.palette.filigrane,
             opacity: 0.12,
           }}
         >
@@ -271,7 +315,8 @@ export function PosterTemplate({
             right: 0,
             top: 1107,
             height: 243,
-            background: "#FFFFFF",
+            background: theme.zoneAction.fond,
+            borderTop: theme.zoneAction.bordureHaut,
             display: "flex",
             flexDirection: "column",
             justifyContent: "center",
@@ -286,7 +331,7 @@ export function PosterTemplate({
               gap: 16,
               fontSize: 40,
               fontWeight: 700,
-              color: BLEU_NUIT,
+              color: theme.zoneAction.texteTelephone,
             }}
           >
             <span
@@ -294,22 +339,24 @@ export function PosterTemplate({
                 width: 24,
                 height: 24,
                 borderRadius: "50%",
-                background: VERT,
+                background: theme.zoneAction.puceDisponible,
                 display: "inline-block",
                 flexShrink: 0,
               }}
             />
             {textes.disponibleCommandez}
           </div>
-          <div style={{ fontSize: 52, fontWeight: 800, color: BLEU_NUIT }}>
+          <div style={{ fontSize: 52, fontWeight: 800, color: theme.zoneAction.texteTelephone }}>
             {formatTelephone(data.telephone)}
           </div>
           {data.boutique && (
-            <div style={{ fontSize: 32, fontWeight: 400, color: "#4A4A4A" }}>
+            <div style={{ fontSize: 32, fontWeight: 400, color: theme.zoneAction.texteSecondaire }}>
               {data.boutique}
             </div>
           )}
         </div>
+
+        {DecorAvant && <DecorAvant produitSombre={produitSombre} />}
       </div>
     </div>
   );

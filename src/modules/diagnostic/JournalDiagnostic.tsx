@@ -12,6 +12,11 @@ import { souscrireJournal, lireJournal, lireJournalServeur, viderJournal } from 
 export function JournalDiagnostic() {
   const journal = useSyncExternalStore(souscrireJournal, lireJournal, lireJournalServeur);
 
+  // Outillage de debug développeur uniquement : absent de tout build de
+  // production (`next build`, donc aussi des previews Vercel), jamais visible
+  // par un commerçant.
+  if (process.env.NODE_ENV === "production") return null;
+
   return (
     <div
       style={{

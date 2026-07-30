@@ -49,6 +49,27 @@ export interface Textes {
     retourStudio: string;
     altVotreProduit: string;
   };
+  /** Écran « Préparer le produit » — fond + cadrage, entre l'analyse et l'affiche finale. */
+  preparerProduit: {
+    titre: string;
+    fondLabel: string;
+    fondTransparent: string;
+    fondBlanc: string;
+    fondNoir: string;
+    fondGrisClair: string;
+    fondBeige: string;
+    fondBleuTresClair: string;
+    fondPersonnalise: string;
+    zoomLabel: string;
+    boutonRecentrer: string;
+    boutonVoirAvant: string;
+    boutonVoirApres: string;
+    sourceOuvrir: string;
+    sourceFermer: string;
+    ctaContinuer: string;
+    aucunProduit: string;
+    altApercuProduit: string;
+  };
   affiche: {
     aucuneAffiche: string;
     nouvelleAffiche: string;

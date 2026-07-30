@@ -188,38 +188,42 @@ export default function Studio() {
           gap: 16,
         }}
       >
-        {/* Journal de diagnostic TEMPORAIRE (bug import Android) : persiste en
-            sessionStorage, donc reste visible même après un rechargement complet
-            de la page. Placé en tout premier pour être vu sans scroll. */}
-        <div
-          style={{
-            fontFamily: "monospace",
-            fontSize: 11,
-            lineHeight: 1.5,
-            background: "#111318",
-            color: "#4AF626",
-            padding: 8,
-            borderRadius: 8,
-            whiteSpace: "pre-wrap",
-            wordBreak: "break-word",
-            maxHeight: 220,
-            overflowY: "auto",
-          }}
-        >
-          <div style={{ display: "flex", justifyContent: "space-between", color: "#8899AA", marginBottom: 4 }}>
-            <span>JOURNAL DIAGNOSTIC ({journal.length})</span>
-            <span onClick={viderJournal} style={{ textDecoration: "underline", cursor: "pointer" }}>
-              vider
-            </span>
+        {/* Journal de diagnostic TEMPORAIRE (bug import Android) : dev uniquement,
+            jamais inclus dans un build de production (voir garde ci-dessous) —
+            persiste en sessionStorage, donc reste visible même après un
+            rechargement complet de la page en dev. Placé en tout premier pour
+            être vu sans scroll pendant le développement. */}
+        {process.env.NODE_ENV !== "production" && (
+          <div
+            style={{
+              fontFamily: "monospace",
+              fontSize: 11,
+              lineHeight: 1.5,
+              background: "#111318",
+              color: "#4AF626",
+              padding: 8,
+              borderRadius: 8,
+              whiteSpace: "pre-wrap",
+              wordBreak: "break-word",
+              maxHeight: 220,
+              overflowY: "auto",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", color: "#8899AA", marginBottom: 4 }}>
+              <span>JOURNAL DIAGNOSTIC ({journal.length})</span>
+              <span onClick={viderJournal} style={{ textDecoration: "underline", cursor: "pointer" }}>
+                vider
+              </span>
+            </div>
+            {/* Rempli par un <script> brut, indépendamment de React/hydratation. */}
+            <div id="diag-precoce" suppressHydrationWarning style={{ color: "#FFD24A", marginBottom: 4 }}>
+              (script pas encore exécuté)
+            </div>
+            {/* eslint-disable-next-line @next/next/no-sync-scripts -- doit s'exécuter avant l'hydratation, pas de defer/async */}
+            <script dangerouslySetInnerHTML={{ __html: SCRIPT_DIAGNOSTIC_PRECOCE }} />
+            {journal.length === 0 ? "(rien via React)" : journal.join("\n")}
           </div>
-          {/* Rempli par un <script> brut, indépendamment de React/hydratation. */}
-          <div id="diag-precoce" suppressHydrationWarning style={{ color: "#FFD24A", marginBottom: 4 }}>
-            (script pas encore exécuté)
-          </div>
-          {/* eslint-disable-next-line @next/next/no-sync-scripts -- doit s'exécuter avant l'hydratation, pas de defer/async */}
-          <script dangerouslySetInnerHTML={{ __html: SCRIPT_DIAGNOSTIC_PRECOCE }} />
-          {journal.length === 0 ? "(rien via React)" : journal.join("\n")}
-        </div>
+        )}
 
         {/* 1. Bandeau : langue + logo + promesse */}
         <header>
@@ -253,8 +257,8 @@ export default function Studio() {
           desactive={etape.mode === "preparation"}
         />
 
-        {/* Diagnostic temporaire : exception réelle du pipeline photo, visible directement sur l'appareil */}
-        {erreurDiagnostic && (
+        {/* Diagnostic temporaire (dev uniquement) : exception réelle du pipeline photo */}
+        {process.env.NODE_ENV !== "production" && erreurDiagnostic && (
           <p
             style={{
               background: "#FFE5E5",

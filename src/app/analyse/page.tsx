@@ -11,7 +11,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { moteurDetourage } from "@/modules/background";
 import { moteurAnalyse, type ResultatAnalyse } from "@/modules/detection";
-import { enregistrerBrouillon } from "@/modules/storage/brouillon";
+import { enregistrerProduitPourPreparation } from "@/modules/preparation/session";
 import {
   analyserInfosCommercantJson,
   enregistrerInfosCommercant,
@@ -200,7 +200,7 @@ export default function Analyse() {
       if (!infosVisibles) surModifierInfos();
       return;
     }
-    if (!resultat || !photoDetouree) return; // CTA grisé : ne devrait pas arriver
+    if (!photo || !resultat || !photoDetouree) return; // CTA grisé : ne devrait pas arriver
 
     // Si l'IA n'a pas reconnu le produit (nomProduit vide) et que le
     // commerçant n'a rien saisi à la place, on ne génère pas une affiche
@@ -215,7 +215,8 @@ export default function Analyse() {
       ? boutique
       : (infosMemorisees?.boutique ?? "");
     enregistrerInfosCommercant({ telephone: chiffresTel, boutique: boutiqueFinale });
-    enregistrerBrouillon({
+    enregistrerProduitPourPreparation({
+      photoOriginaleUrl: photo.dataUrl,
       photoDetoureeUrl: photoDetouree,
       nomProduit: nomProduitFinal,
       detailQuiVend: resultat.detailQuiVend,
@@ -225,7 +226,7 @@ export default function Analyse() {
       telephone: chiffresTel,
       boutique: boutiqueFinale,
     });
-    router.push("/affiche");
+    router.push("/preparer");
   };
 
   if (!photo) {

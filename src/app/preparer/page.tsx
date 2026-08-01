@@ -16,7 +16,9 @@ import {
   FONDS_PAR_DEFAUT,
   FOND_PAR_DEFAUT,
   fondPersonnalise,
+  fondPourSousCategorie,
   fondsEgaux,
+  styleCssFond,
   type FondProduit,
 } from "@/modules/preparation/fonds";
 import { calculerCadrageAuto } from "@/modules/preparation/cadrageAuto";
@@ -72,7 +74,9 @@ export default function PreparerProduit() {
   );
   const produit = useMemo(() => analyserProduitJson(produitJson), [produitJson]);
 
-  const [fond, setFond] = useState<FondProduit>(FOND_PAR_DEFAUT);
+  // null = le commerçant n'a encore rien choisi → fond automatique de la
+  // sous-catégorie (celui du Smart Studio Engine), dérivé sans effet.
+  const [fondChoisi, setFondChoisi] = useState<FondProduit | null>(null);
   const [couleurPersonnalisee, setCouleurPersonnalisee] = useState("#9B9B9B");
   const [transform, setTransform] = useState<TransformProduit>(TRANSFORM_PAR_DEFAUT);
   const [avantApres, setAvantApres] = useState(false);
@@ -88,6 +92,10 @@ export default function PreparerProduit() {
     startTransformX: number;
     startTransformY: number;
   } | null>(null);
+
+  const fond: FondProduit =
+    fondChoisi ??
+    (produit?.sousCategorie ? fondPourSousCategorie(produit.sousCategorie) : FOND_PAR_DEFAUT);
 
   // Cadrage automatique une seule fois par produit : centre/ajuste le
   // produit détouré dans le canevas, sans que le commerçant touche à rien.
@@ -107,11 +115,11 @@ export default function PreparerProduit() {
     if (!produit) return;
     let annule = false;
     const minuterie = setTimeout(() => {
-      composerProduit(produit.photoDetoureeUrl, fond, transform, DIMENSIONS_COMPOSITION).then(
-        (url) => {
-          if (!annule) setCompositeUrl(url);
-        },
-      );
+      composerProduit(produit.photoDetoureeUrl, fond, transform, DIMENSIONS_COMPOSITION, {
+        ombre: true,
+      }).then((url) => {
+        if (!annule) setCompositeUrl(url);
+      });
     }, DELAI_DEBOUNCE_COMPOSITE_MS);
     return () => {
       annule = true;
@@ -123,6 +131,7 @@ export default function PreparerProduit() {
     if (!produit || !compositeUrl) return null;
     return {
       photoDetoureeUrl: compositeUrl,
+      sousCategorie: produit.sousCategorie,
       nomProduit: produit.nomProduit,
       detailQuiVend: produit.detailQuiVend,
       accroche: produit.accroche,
@@ -141,6 +150,7 @@ export default function PreparerProduit() {
     if (!brouillonActuel) return null;
     return selectionnerTheme({
       categorie: brouillonActuel.categorie,
+      sousCategorie: brouillonActuel.sousCategorie,
       seed: JSON.stringify(brouillonActuel),
     });
   }, [brouillonActuel]);
@@ -188,7 +198,7 @@ export default function PreparerProduit() {
 
   const surChoisirFond = (choisi: FondProduit) => {
     tracer(`14c. Fond changé : ${choisi.kind}`);
-    setFond(choisi);
+    setFondChoisi(choisi);
   };
 
   const libelleFond = (candidat: FondProduit): string => {
@@ -294,7 +304,7 @@ export default function PreparerProduit() {
                     border: fondsEgaux(fond, candidat) ? `3px solid ${UI.bleu}` : "2px solid #D0D0D0",
                     cursor: "pointer",
                     padding: 0,
-                    ...(candidat.kind === "transparent" ? STYLE_DAMIER : { background: candidat.valeur }),
+                    ...(styleCssFond(candidat) ?? STYLE_DAMIER),
                   }}
                 />
               ))}
@@ -469,7 +479,7 @@ export default function PreparerProduit() {
                       height: LARGEUR_EDITEUR * RATIO_RAYON_FOND * 2,
                       transform: "translate(-50%, -50%)",
                       borderRadius: "50%",
-                      ...(fond.kind === "transparent" ? STYLE_DAMIER : { background: fond.valeur }),
+                      ...(styleCssFond(fond) ?? STYLE_DAMIER),
                     }}
                   />
                   {/* eslint-disable-next-line @next/next/no-img-element -- data-URL locale, positionnement manuel (drag/zoom) */}

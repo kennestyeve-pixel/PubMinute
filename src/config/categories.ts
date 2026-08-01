@@ -10,6 +10,73 @@ export type CategorieId =
   | "quincaillerie"
   | "autre";
 
+/**
+ * Sous-catégorie VISUELLE détectée par l'IA (Smart Studio Engine) : pilote
+ * uniquement les choix graphiques (fond automatique, ombre, affinité de
+ * thème). Le copywriting (ton, accroches de secours, détail qui vend) reste
+ * sur les 4 catégories ci-dessus via CATEGORIE_PAR_SOUS_CATEGORIE — ajouter
+ * une sous-catégorie n'exige donc AUCUN nouveau texte i18n.
+ */
+export type SousCategorieId =
+  | "telephone"
+  | "ordinateur"
+  | "televiseur"
+  | "chaussures"
+  | "vetements"
+  | "sac"
+  | "parfum"
+  | "cosmetique"
+  | "montre_bijou"
+  | "electromenager"
+  | "console_jeux"
+  | "informatique"
+  | "quincaillerie"
+  | "mobilier"
+  | "alimentation"
+  | "boisson"
+  | "autre";
+
+export const SOUS_CATEGORIES: SousCategorieId[] = [
+  "telephone",
+  "ordinateur",
+  "televiseur",
+  "chaussures",
+  "vetements",
+  "sac",
+  "parfum",
+  "cosmetique",
+  "montre_bijou",
+  "electromenager",
+  "console_jeux",
+  "informatique",
+  "quincaillerie",
+  "mobilier",
+  "alimentation",
+  "boisson",
+  "autre",
+];
+
+/** Rattachement copywriting : chaque sous-catégorie visuelle hérite du ton d'une des 4 catégories. */
+export const CATEGORIE_PAR_SOUS_CATEGORIE: Record<SousCategorieId, CategorieId> = {
+  telephone: "electronique",
+  ordinateur: "electronique",
+  televiseur: "electronique",
+  console_jeux: "electronique",
+  informatique: "electronique",
+  electromenager: "electronique",
+  parfum: "parfumerie_cosmetique",
+  cosmetique: "parfumerie_cosmetique",
+  quincaillerie: "quincaillerie",
+  chaussures: "autre",
+  vetements: "autre",
+  sac: "autre",
+  montre_bijou: "autre",
+  mobilier: "autre",
+  alimentation: "autre",
+  boisson: "autre",
+  autre: "autre",
+};
+
 export interface CategorieConfig {
   id: CategorieId;
   label: string;

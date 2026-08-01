@@ -79,19 +79,107 @@ function dessinerFond(
   fond: FondProduit,
   dimensions: DimensionsCanevas,
 ): void {
+  if (fond.kind === "transparent") return; // canevas vide (alpha 0)
+
   if (fond.kind === "couleur") {
     ctx.fillStyle = fond.valeur;
-    ctx.beginPath();
-    ctx.arc(
-      dimensions.largeur / 2,
-      dimensions.hauteur / 2,
-      dimensions.largeur * RATIO_RAYON_FOND,
-      0,
-      Math.PI * 2,
-    );
-    ctx.fill();
+  } else {
+    // Dégradé vertical sur la hauteur du disque — ambiance par sous-catégorie.
+    const rayon = dimensions.largeur * RATIO_RAYON_FOND;
+    const cy = dimensions.hauteur / 2;
+    const degrade = ctx.createLinearGradient(0, cy - rayon, 0, cy + rayon);
+    degrade.addColorStop(0, fond.de);
+    degrade.addColorStop(1, fond.vers);
+    ctx.fillStyle = degrade;
   }
-  // "transparent" : rien à dessiner, le canevas reste vide (alpha 0).
+  ctx.beginPath();
+  ctx.arc(
+    dimensions.largeur / 2,
+    dimensions.hauteur / 2,
+    dimensions.largeur * RATIO_RAYON_FOND,
+    0,
+    Math.PI * 2,
+  );
+  ctx.fill();
+}
+
+/** Boîte englobante des pixels opaques (échantillonnage 1 px sur 2 — précision largement suffisante pour l'ombre). */
+function boiteOpaque(
+  image: HTMLImageElement,
+): { minX: number; maxX: number; maxY: number } | null {
+  const canvas = document.createElement("canvas");
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  ctx.drawImage(image, 0, 0);
+  const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  let minX = canvas.width;
+  let maxX = 0;
+  let maxY = 0;
+  let trouve = false;
+  for (let y = 0; y < canvas.height; y += 2) {
+    for (let x = 0; x < canvas.width; x += 2) {
+      if (data[(y * canvas.width + x) * 4 + 3] > 10) {
+        trouve = true;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  return trouve ? { minX, maxX, maxY } : null;
+}
+
+/**
+ * Ombre de contact réaliste (Smart Studio Engine, étape 5) : ellipse en
+ * dégradé radial sous le produit, CLIPPÉE au disque de fond — le produit ne
+ * « flotte » plus. Ancrée sur le bas des pixels OPAQUES du détourage (pas sur
+ * le bas de l'image, qui inclut souvent des marges transparentes). Omise sur
+ * fond transparent (pas de sol sur lequel porter).
+ */
+function dessinerOmbre(
+  ctx: CanvasRenderingContext2D,
+  image: HTMLImageElement,
+  geometrie: ReturnType<typeof calculerGeometrieRendu>,
+  dimensions: DimensionsCanevas,
+): void {
+  const boite = boiteOpaque(image);
+  if (!boite) return;
+
+  const largeurOpaque = ((boite.maxX - boite.minX) / image.naturalWidth) * geometrie.largeur;
+  const centreX =
+    geometrie.x + (((boite.minX + boite.maxX) / 2) / image.naturalWidth) * geometrie.largeur;
+  // Légèrement AU-DESSUS du bas visible du produit : l'objet semble posé, pas décollé.
+  const centreY = geometrie.y + (boite.maxY / image.naturalHeight) * geometrie.hauteur * 0.995;
+  const rayonX = Math.max(largeurOpaque * 0.42, 12);
+  const rayonY = Math.max(rayonX * 0.14, 8);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(
+    dimensions.largeur / 2,
+    dimensions.hauteur / 2,
+    dimensions.largeur * RATIO_RAYON_FOND,
+    0,
+    Math.PI * 2,
+  );
+  ctx.clip();
+
+  const degrade = ctx.createRadialGradient(centreX, centreY, 0, centreX, centreY, rayonX);
+  degrade.addColorStop(0, "rgba(0,0,0,0.22)");
+  degrade.addColorStop(0.6, "rgba(0,0,0,0.10)");
+  degrade.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = degrade;
+  ctx.beginPath();
+  ctx.ellipse(centreX, centreY, rayonX, rayonY, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+export interface OptionsComposition {
+  /** Ombre de contact sous le produit (ignorée si fond transparent). Défaut : true. */
+  ombre?: boolean;
 }
 
 export async function composerProduit(
@@ -99,6 +187,7 @@ export async function composerProduit(
   fond: FondProduit,
   transform: TransformProduit,
   dimensions: DimensionsCanevas,
+  options: OptionsComposition = {},
 ): Promise<string> {
   const image = await chargerImage(photoDetoureeUrl);
   const canvas = document.createElement("canvas");
@@ -114,6 +203,9 @@ export async function composerProduit(
     transform,
     dimensions,
   );
+  if ((options.ombre ?? true) && fond.kind !== "transparent") {
+    dessinerOmbre(ctx, image, geometrie, dimensions);
+  }
   ctx.drawImage(image, geometrie.x, geometrie.y, geometrie.largeur, geometrie.hauteur);
 
   return canvas.toDataURL("image/png");

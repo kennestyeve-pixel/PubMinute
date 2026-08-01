@@ -3,7 +3,9 @@ import {
   CATEGORIES,
   CLICHES_BANNIS,
   NB_MOTS_MAX_ACCROCHE,
+  SOUS_CATEGORIES,
   type CategorieId,
+  type SousCategorieId,
 } from "@/config/categories";
 import {
   DELAI_MAX_ANALYSE_MS,
@@ -41,6 +43,12 @@ const SCHEMA_ANALYSE = {
       type: "string",
       enum: Object.keys(CATEGORIES),
     },
+    sous_categorie: {
+      type: "string",
+      enum: SOUS_CATEGORIES,
+      description:
+        "Type de produit précis — pilote le fond et le style visuels de l'affiche",
+    },
     detail_qui_vend: {
       anyOf: [{ type: "string" }, { type: "null" }],
       description:
@@ -50,13 +58,33 @@ const SCHEMA_ANALYSE = {
       type: "string",
       description: "L'accroche publicitaire courte",
     },
+    boite_produit: {
+      anyOf: [
+        {
+          type: "object",
+          properties: {
+            x: { type: "number" },
+            y: { type: "number" },
+            largeur: { type: "number" },
+            hauteur: { type: "number" },
+          },
+          required: ["x", "y", "largeur", "hauteur"],
+          additionalProperties: false,
+        },
+        { type: "null" },
+      ],
+      description:
+        "Boîte englobante du produit principal sur la photo, en pourcentages (0-100) de la largeur/hauteur de l'image ; null si produit_reconnu est false",
+    },
   },
   required: [
     "produit_reconnu",
     "nom_produit",
     "categorie",
+    "sous_categorie",
     "detail_qui_vend",
     "accroche",
+    "boite_produit",
   ],
   additionalProperties: false,
 } as const;
@@ -78,8 +106,10 @@ Analyse la photo et renvoie le JSON demandé :
 - produit_reconnu : false si aucun produit à vendre n'est clairement identifiable (photo floue, scène sans produit, personne seule…).
 - nom_produit : nom court et vendeur (marque + modèle exacts si lisibles sur la photo), 60 caractères max, en ${LANGUES_ANALYSE[langue]}. Vide si produit_reconnu est false.
 - categorie : la plus adaptée parmi la liste.
+- sous_categorie : le type de produit précis (telephone, chaussures, parfum, console_jeux…) — « autre » seulement si aucune valeur ne correspond.
 - detail_qui_vend : selon la catégorie (voir ci-dessous). null si l'information n'est pas VISIBLE sur la photo — n'invente jamais.
 - accroche : ${NB_MOTS_MAX_ACCROCHE} mots MAXIMUM, en ${LANGUES_ANALYSE[langue]}, percutante, adaptée au ton de la catégorie. Jamais ces clichés bannis : ${CLICHES_BANNIS.join(", ")}.
+- boite_produit : la boîte englobante SERRÉE du produit principal (sans la main, le support ou le décor). x, y = coin haut-gauche ; largeur, hauteur. IMPORTANT : en POURCENTAGES de l'image (0 à 100), JAMAIS en pixels — ex. un produit centré occupant la moitié de l'image ≈ { x: 25, y: 25, largeur: 50, hauteur: 50 }. null si produit_reconnu est false.
 
 Catégories :
 ${consignesCategories}
@@ -162,16 +192,20 @@ export async function POST(request: Request) {
       produit_reconnu: boolean;
       nom_produit: string;
       categorie: CategorieId;
+      sous_categorie: SousCategorieId;
       detail_qui_vend: string | null;
       accroche: string;
+      boite_produit: { x: number; y: number; largeur: number; hauteur: number } | null;
     };
 
     return Response.json({
       produitReconnu: analyse.produit_reconnu,
       nomProduit: analyse.nom_produit,
       categorie: analyse.categorie,
+      sousCategorie: analyse.sous_categorie,
       detailQuiVend: analyse.detail_qui_vend,
       accroche: analyse.accroche,
+      boiteProduit: analyse.boite_produit,
     });
   } catch (erreur) {
     console.error("Appel Anthropic échoué :", erreur);

@@ -12,6 +12,9 @@ import { useRouter } from "next/navigation";
 import { moteurDetourage } from "@/modules/background";
 import { moteurAnalyse, type ResultatAnalyse } from "@/modules/detection";
 import { enregistrerProduitPourPreparation } from "@/modules/preparation/session";
+import { enregistrerBrouillon, type BrouillonAffiche } from "@/modules/storage/brouillon";
+import { moteurStudio, type EtapeStudio } from "@/modules/studio";
+import { tracer } from "@/modules/diagnostic/journal";
 import {
   analyserInfosCommercantJson,
   enregistrerInfosCommercant,
@@ -19,6 +22,7 @@ import {
 } from "@/modules/storage/memoire";
 import {
   analyserPhotoJson,
+  effacerPhotoPourAnalyse,
   lirePhotoJsonPourAnalyse,
 } from "@/modules/upload/session";
 import { formatPrix, formatTelephone } from "@/modules/poster/format";
@@ -90,6 +94,14 @@ export default function Analyse() {
   const [modifierInfos, setModifierInfos] = useState(false);
   const [erreur, setErreur] = useState<"prix" | "telephone" | "nomProduit" | null>(null);
 
+  // ---- Pipeline studio (après le CTA) ----
+  /** null = pas lancé ; sinon l'étape moteur courante ("demarrage" avant le 1er événement). */
+  const [etapeStudio, setEtapeStudio] = useState<EtapeStudio | "demarrage" | null>(null);
+  /** Dialogue de consentement niveau 2 : callback à résoudre, ou null. */
+  const [consentement, setConsentement] = useState<((accord: boolean) => void) | null>(null);
+  /** Niveau 3 : brouillon prêt mais qualité non garantie — on propose de reprendre. */
+  const [avertissement, setAvertissement] = useState<BrouillonAffiche | null>(null);
+
   const premiereFois = infosMemorisees === null;
   const infosVisibles = premiereFois || modifierInfos;
 
@@ -129,8 +141,10 @@ export default function Analyse() {
         setResultat({
           nomProduit: "",
           categorie: "autre",
+          sousCategorie: "autre",
           detailQuiVend: null,
           accroche: secours[photo.dataUrl.length % secours.length],
+          boiteProduit: null,
         });
         setNomProduit("");
         setTimeout(() => setRedactionFinie(true), DELAI_REDACTION_MS);
@@ -173,6 +187,36 @@ export default function Analyse() {
   const toutPret = analyseFinie && photoDetouree !== null;
   const prixSaisi = prixChiffres.length > 0;
 
+  // Progression du pipeline studio : les 4 premières étapes (photo, détection,
+  // catégorie, découpe) sont déjà faites quand le CTA part — affichées ✓
+  // d'emblée ; les suivantes suivent les événements du moteur.
+  const ORDRE_STUDIO: (EtapeStudio | "demarrage")[] = [
+    "demarrage",
+    "controle",
+    "recadrage",
+    "nettoyage",
+    "amelioration",
+    "fond",
+    "composition",
+    "termine",
+  ];
+  const idxStudio = etapeStudio === null ? -1 : ORDRE_STUDIO.indexOf(etapeStudio);
+  const etatSelonSeuil = (seuilEncours: number): Etape["etat"] =>
+    idxStudio < seuilEncours ? "attente" : idxStudio === seuilEncours ? "encours" : "fini";
+  const etapesStudio: Etape[] = [
+    { texte: textes.pipeline.etapePhotoRecue, etat: "fini" },
+    { texte: textes.pipeline.etapeDetection, etat: "fini" },
+    { texte: textes.pipeline.etapeCategorie, etat: "fini" },
+    { texte: textes.pipeline.etapeDecoupe, etat: "fini" },
+    // controle/recadrage/nettoyage regroupés sous « nettoyage des parasites »
+    { texte: textes.pipeline.etapeNettoyage, etat: idxStudio <= 3 ? "encours" : "fini" },
+    { texte: textes.pipeline.etapeAmelioration, etat: etatSelonSeuil(4) },
+    { texte: textes.pipeline.etapeFond, etat: etatSelonSeuil(5) },
+    { texte: textes.pipeline.etapeStyle, etat: etatSelonSeuil(5) },
+    { texte: textes.pipeline.etapeCreation, etat: etatSelonSeuil(6) },
+    { texte: textes.pipeline.etapeTerminee, etat: idxStudio >= 7 ? "fini" : "attente" },
+  ];
+
   const etapes: Etape[] = [
     {
       texte: textes.analyse.etapeDecoupe,
@@ -188,7 +232,18 @@ export default function Analyse() {
     },
   ];
 
-  const surCreation = () => {
+  const finaliser = (brouillon: BrouillonAffiche) => {
+    enregistrerBrouillon(brouillon);
+    router.push("/affiche");
+  };
+
+  const surReprendrePhoto = () => {
+    effacerPhotoPourAnalyse();
+    router.push("/");
+  };
+
+  const surCreation = async () => {
+    if (etapeStudio !== null) return; // pipeline déjà en cours
     if (!prixSaisi || Number(prixChiffres) <= 0) {
       setErreur("prix");
       return;
@@ -215,9 +270,11 @@ export default function Analyse() {
       ? boutique
       : (infosMemorisees?.boutique ?? "");
     enregistrerInfosCommercant({ telephone: chiffresTel, boutique: boutiqueFinale });
+    // Alimente l'écran optionnel « Ajuster le produit » (accessible depuis /affiche).
     enregistrerProduitPourPreparation({
       photoOriginaleUrl: photo.dataUrl,
       photoDetoureeUrl: photoDetouree,
+      sousCategorie: resultat.sousCategorie,
       nomProduit: nomProduitFinal,
       detailQuiVend: resultat.detailQuiVend,
       accroche: resultat.accroche,
@@ -226,7 +283,52 @@ export default function Analyse() {
       telephone: chiffresTel,
       boutique: boutiqueFinale,
     });
-    router.push("/preparer");
+
+    const brouillonDe = (imageUrl: string): BrouillonAffiche => ({
+      photoDetoureeUrl: imageUrl,
+      sousCategorie: resultat.sousCategorie,
+      nomProduit: nomProduitFinal,
+      detailQuiVend: resultat.detailQuiVend,
+      accroche: resultat.accroche,
+      categorie: resultat.categorie,
+      prix: Number(prixChiffres),
+      telephone: chiffresTel,
+      boutique: boutiqueFinale,
+    });
+
+    setEtapeStudio("demarrage");
+    tracer("15. Studio : pipeline lancé depuis le CTA");
+    try {
+      const resultatStudio = await moteurStudio.traiter(
+        {
+          photoOriginaleUrl: photo.dataUrl,
+          photoDetoureeUrl: photoDetouree,
+          analyse: resultat,
+        },
+        {
+          onEtape: setEtapeStudio,
+          demanderConsentementServeur: () =>
+            new Promise<boolean>((resoudre) => {
+              setConsentement(() => (accord: boolean) => {
+                setConsentement(null);
+                resoudre(accord);
+              });
+            }),
+        },
+      );
+      const brouillon = brouillonDe(resultatStudio.imageComposeeUrl);
+      if (resultatStudio.rapport.conseilReprise) {
+        setAvertissement(brouillon); // niveau 3 : on propose de reprendre, sans jamais bloquer
+        return;
+      }
+      finaliser(brouillon);
+    } catch (erreurStudio) {
+      // Jamais bloquant (décision CEO) : en cas d'échec du pipeline studio,
+      // l'affiche part avec le détourage brut, comme avant cette étape.
+      const message = erreurStudio instanceof Error ? erreurStudio.message : String(erreurStudio);
+      tracer(`15h. ERREUR pipeline studio, repli sur le détourage brut : ${message}`);
+      finaliser(brouillonDe(photoDetouree));
+    }
   };
 
   if (!photo) {
@@ -400,7 +502,7 @@ export default function Analyse() {
         <div style={{ marginTop: "auto" }}>
           <button
             onClick={surCreation}
-            disabled={!toutPret}
+            disabled={!toutPret || etapeStudio !== null}
             style={{
               ...STYLE_CTA,
               background: toutPret ? UI.orange : "#C9C9C9",
@@ -417,6 +519,66 @@ export default function Analyse() {
           </button>
         </div>
       </div>
+
+      {/* Pipeline studio en cours : progression plein écran (une seule action,
+          PubMinute s'occupe du reste) + dialogues consentement/reprise. */}
+      {etapeStudio !== null && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: UI.fond,
+            zIndex: 20,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 24,
+          }}
+        >
+          {avertissement ? (
+            <div style={{ maxWidth: 420, display: "flex", flexDirection: "column", gap: 18 }}>
+              <p style={{ fontSize: 18, fontWeight: 600, lineHeight: 1.45 }}>
+                {textes.pipeline.avertissementTexte}
+              </p>
+              <button
+                onClick={surReprendrePhoto}
+                style={{ ...STYLE_CTA, background: "#FFFFFF", color: UI.bleu, border: `2px solid ${UI.bleu}` }}
+              >
+                {textes.pipeline.reprendrePhoto}
+              </button>
+              <button
+                onClick={() => finaliser(avertissement)}
+                style={{ ...STYLE_CTA, background: UI.orange, color: "#FFFFFF" }}
+              >
+                {textes.pipeline.continuerQuandMeme}
+              </button>
+            </div>
+          ) : consentement ? (
+            <div style={{ maxWidth: 420, display: "flex", flexDirection: "column", gap: 18 }}>
+              <p style={{ fontSize: 20, fontWeight: 800 }}>{textes.pipeline.consentementTitre}</p>
+              <p style={{ fontSize: 17, fontWeight: 500, lineHeight: 1.45, color: UI.texteSecondaire }}>
+                {textes.pipeline.consentementTexte}
+              </p>
+              <button
+                onClick={() => consentement(true)}
+                style={{ ...STYLE_CTA, background: UI.orange, color: "#FFFFFF" }}
+              >
+                {textes.pipeline.consentementAccepter}
+              </button>
+              <button
+                onClick={() => consentement(false)}
+                style={{ ...STYLE_CTA, background: "transparent", color: UI.texteSecondaire }}
+              >
+                {textes.pipeline.consentementRefuser}
+              </button>
+            </div>
+          ) : (
+            <div style={{ minWidth: 280 }}>
+              <EtapesAnalyse etapes={etapesStudio} />
+            </div>
+          )}
+        </div>
+      )}
     </main>
   );
 }

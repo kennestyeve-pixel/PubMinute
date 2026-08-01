@@ -10,4 +10,4 @@ import type { MoteurAnalyse } from "./types";
  */
 export const moteurAnalyse: MoteurAnalyse = moteurAnalyseClaude;
 
-export type { MoteurAnalyse, ResultatAnalyse } from "./types";
+export type { BoiteProduit, MoteurAnalyse, ResultatAnalyse } from "./types";

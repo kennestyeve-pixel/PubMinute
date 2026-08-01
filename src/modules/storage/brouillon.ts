@@ -1,4 +1,4 @@
-import type { CategorieId } from "@/config/categories";
+import type { CategorieId, SousCategorieId } from "@/config/categories";
 
 /**
  * AfficheDraft (ARCHITECTURE.md §7) — le brouillon qui voyage de l'écran A2
@@ -10,6 +10,11 @@ import type { CategorieId } from "@/config/categories";
 export interface BrouillonAffiche {
   /** Photo détourée, prête à poser sur le template. */
   photoDetoureeUrl: string;
+  /**
+   * Sous-catégorie visuelle (Smart Studio Engine) — affine le choix du thème
+   * sur /affiche. Optionnelle : les brouillons antérieurs restent valides.
+   */
+  sousCategorie?: SousCategorieId;
   nomProduit: string;
   detailQuiVend: string | null;
   accroche: string;

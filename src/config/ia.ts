@@ -14,6 +14,9 @@ export const MODELE_IA = "claude-haiku-4-5";
 /** Plafond de la réponse (le JSON attendu est court : nom + catégorie + accroche). */
 export const MAX_TOKENS_ANALYSE = 1024;
 
+/** Plafond du contrôle qualité du découpage (JSON booléens + liste courte). */
+export const MAX_TOKENS_CONTROLE = 512;
+
 /**
  * Délai maximal de l'appel API (ms). Au-delà, on abandonne : le moteur côté
  * client bascule sur l'accroche de secours plutôt que de faire attendre le

@@ -14,6 +14,10 @@ import {
   lireBrouillonJson,
 } from "@/modules/storage/brouillon";
 import { effacerPhotoPourAnalyse } from "@/modules/upload/session";
+import {
+  effacerProduitPourPreparation,
+  lireProduitJsonPourPreparation,
+} from "@/modules/preparation/session";
 import { useTextes } from "@/modules/i18n";
 import { STYLE_CTA, UI } from "@/config/ui";
 import { tracer } from "@/modules/diagnostic/journal";
@@ -52,9 +56,18 @@ export default function Affiche() {
     () =>
       selectionnerTheme({
         categorie: brouillon?.categorie,
+        sousCategorie: brouillon?.sousCategorie,
         seed: brouillonJson ?? undefined,
       }),
     [brouillon, brouillonJson],
+  );
+
+  // Bouton « Ajuster le produit » : visible seulement si la session de
+  // préparation existe encore (elle est posée par /analyse à chaque affiche).
+  const produitPreparationJson = useSyncExternalStore(
+    sansAbonnement,
+    lireProduitJsonPourPreparation,
+    () => null,
   );
 
   const noeudExportRef = useRef<HTMLDivElement>(null);
@@ -146,6 +159,7 @@ export default function Affiche() {
   const surNouvelleAffiche = () => {
     effacerBrouillon();
     effacerPhotoPourAnalyse();
+    effacerProduitPourPreparation();
     router.push("/");
   };
 
@@ -244,6 +258,15 @@ export default function Affiche() {
         >
           {enregistrementEnCours ? textes.affiche.enregistrementEnCours : textes.affiche.enregistrer}
         </button>
+
+        {produitPreparationJson && (
+          <Link
+            href="/preparer"
+            style={{ color: UI.bleu, fontWeight: 700, fontSize: 16 }}
+          >
+            {textes.affiche.ajusterProduit}
+          </Link>
+        )}
 
         <button
           onClick={surNouvelleAffiche}

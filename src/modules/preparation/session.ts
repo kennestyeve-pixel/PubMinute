@@ -1,4 +1,4 @@
-import type { CategorieId } from "@/config/categories";
+import type { CategorieId, SousCategorieId } from "@/config/categories";
 import { tracer } from "@/modules/diagnostic/journal";
 
 /**
@@ -13,6 +13,8 @@ export interface ProduitPourPreparation {
   photoOriginaleUrl: string;
   /** Photo détourée, prête à être posée sur un fond. */
   photoDetoureeUrl: string;
+  /** Sous-catégorie visuelle (fond automatique) — optionnelle pour compatibilité. */
+  sousCategorie?: SousCategorieId;
   nomProduit: string;
   detailQuiVend: string | null;
   accroche: string;

@@ -37,6 +37,27 @@ export const fr: Textes = {
     retourStudio: "← Retour au studio",
     altVotreProduit: "Votre produit",
   },
+  pipeline: {
+    etapePhotoRecue: "📸 Photo reçue…",
+    etapeDetection: "🔍 Détection du produit…",
+    etapeCategorie: "🧠 Identification de la catégorie…",
+    etapeDecoupe: "✂️ Suppression de l'arrière-plan…",
+    etapeNettoyage: "🧹 Nettoyage des éléments parasites…",
+    etapeAmelioration: "✨ Amélioration de l'image…",
+    etapeFond: "🎨 Génération du fond intelligent…",
+    etapeStyle: "🎯 Adaptation du style graphique…",
+    etapeCreation: "🖼️ Création de l'affiche…",
+    etapeTerminee: "✅ Affiche terminée.",
+    consentementTitre: "Améliorer le découpage ?",
+    consentementTexte:
+      "Notre IA avancée peut nettoyer cette photo. Elle sera envoyée sur nos serveurs, une seule fois, uniquement pour ce traitement.",
+    consentementAccepter: "✨ Oui, améliorer",
+    consentementRefuser: "Non merci",
+    avertissementTexte:
+      "Le découpage n'est pas parfait : des éléments parasites restent visibles. Pour un meilleur résultat, reprenez la photo — produit seul, fond simple, bonne lumière.",
+    continuerQuandMeme: "Continuer quand même →",
+    reprendrePhoto: "📷 Reprendre la photo",
+  },
   preparerProduit: {
     titre: "Préparez votre produit",
     fondLabel: "Fond",
@@ -59,6 +80,7 @@ export const fr: Textes = {
   },
   affiche: {
     aucuneAffiche: "Aucune affiche en cours — repassez par l'accueil.",
+    ajusterProduit: "🎨 Ajuster le produit",
     nouvelleAffiche: "➕ Nouvelle affiche",
     enregistrer: "⬇️ Enregistrer",
     enregistrementEnCours: "Préparation de l'image…",

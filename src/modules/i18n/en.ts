@@ -40,6 +40,27 @@ export const en: Textes = {
     retourStudio: "← Back to the studio",
     altVotreProduit: "Your product",
   },
+  pipeline: {
+    etapePhotoRecue: "📸 Photo received…",
+    etapeDetection: "🔍 Detecting the product…",
+    etapeCategorie: "🧠 Identifying the category…",
+    etapeDecoupe: "✂️ Removing the background…",
+    etapeNettoyage: "🧹 Cleaning up stray elements…",
+    etapeAmelioration: "✨ Enhancing the image…",
+    etapeFond: "🎨 Generating the smart background…",
+    etapeStyle: "🎯 Adapting the graphic style…",
+    etapeCreation: "🖼️ Creating the poster…",
+    etapeTerminee: "✅ Poster ready.",
+    consentementTitre: "Improve the cutout?",
+    consentementTexte:
+      "Our advanced AI can clean up this photo. It will be sent to our servers once, only for this processing.",
+    consentementAccepter: "✨ Yes, improve it",
+    consentementRefuser: "No thanks",
+    avertissementTexte:
+      "The cutout isn't perfect: some stray elements are still visible. For a better result, retake the photo — product alone, plain background, good light.",
+    continuerQuandMeme: "Continue anyway →",
+    reprendrePhoto: "📷 Retake the photo",
+  },
   preparerProduit: {
     titre: "Prepare your product",
     fondLabel: "Background",
@@ -62,6 +83,7 @@ export const en: Textes = {
   },
   affiche: {
     aucuneAffiche: "No poster in progress — go back to the home screen.",
+    ajusterProduit: "🎨 Adjust the product",
     nouvelleAffiche: "➕ New poster",
     enregistrer: "⬇️ Save",
     enregistrementEnCours: "Preparing the image…",

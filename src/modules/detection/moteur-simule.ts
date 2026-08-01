@@ -25,9 +25,11 @@ export const moteurAnalyseSimule: MoteurAnalyse = {
     return {
       nomProduit: "",
       categorie: "autre",
+      sousCategorie: "autre",
       detailQuiVend: null,
       // Variété stable (pas de hasard) : dépend de la photo, pas d'un produit inventé
       accroche: secours[photoDataUrl.length % secours.length],
+      boiteProduit: null,
     };
   },
 };

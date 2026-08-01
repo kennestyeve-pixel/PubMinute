@@ -49,6 +49,26 @@ export interface Textes {
     retourStudio: string;
     altVotreProduit: string;
   };
+  /** Pipeline studio automatique (Smart Studio Engine) : progression, consentement niveau 2, conseils niveau 3. */
+  pipeline: {
+    etapePhotoRecue: string;
+    etapeDetection: string;
+    etapeCategorie: string;
+    etapeDecoupe: string;
+    etapeNettoyage: string;
+    etapeAmelioration: string;
+    etapeFond: string;
+    etapeStyle: string;
+    etapeCreation: string;
+    etapeTerminee: string;
+    consentementTitre: string;
+    consentementTexte: string;
+    consentementAccepter: string;
+    consentementRefuser: string;
+    avertissementTexte: string;
+    continuerQuandMeme: string;
+    reprendrePhoto: string;
+  };
   /** Écran « Préparer le produit » — fond + cadrage, entre l'analyse et l'affiche finale. */
   preparerProduit: {
     titre: string;
@@ -72,6 +92,7 @@ export interface Textes {
   };
   affiche: {
     aucuneAffiche: string;
+    ajusterProduit: string;
     nouvelleAffiche: string;
     enregistrer: string;
     enregistrementEnCours: string;
